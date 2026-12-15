@@ -1,0 +1,41 @@
+name: Cleanup temporary verification artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Close temporary pull requests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr close 2 --repo "${{ github.repository }}" --comment "Temporary verification PR; closing after README sync." || true
+          gh pr close 3 --repo "${{ github.repository }}" --comment "Temporary verification PR; closing after README sync." || true
+
+      - name: Delete temporary branches
+        run: |
+          git config user.name "BeingSeekerFaucet94"
+          git config user.email "scarlettwulff27@gmail.com"
+          git push origin --delete tmp-readme-read-delete || true
+          git push origin --delete tmp-readme-verify || true
+
+      - name: Remove cleanup workflow
+        run: |
+          git rm .github/workflows/cleanup-temp.yml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: remove temporary cleanup workflow"
+          fi
+          git push origin HEAD:dev
